@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Revenue Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; }
+
+    header {
+      background: #1e293b;
+      padding: 20px 32px;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 { font-size: 1.4rem; font-weight: 700; color: #f8fafc; }
+    .last-updated { font-size: 0.78rem; color: #64748b; }
+
+    .filters {
+      background: #1e293b;
+      padding: 14px 32px;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .filter-group { display: flex; align-items: center; gap: 8px; }
+    label { font-size: 0.78rem; color: #94a3b8; white-space: nowrap; }
+    select, input[type="date"] {
+      background: #0f172a;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    select:focus, input[type="date"]:focus { outline: none; border-color: #6366f1; }
+    .btn-reset {
+      background: #334155;
+      border: none;
+      color: #94a3b8;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.82rem;
+    }
+    .btn-reset:hover { background: #475569; color: #e2e8f0; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 16px;
+      padding: 24px 32px;
+    }
+    .stat-card {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 18px 20px;
+      border: 1px solid #334155;
+    }
+    .stat-label { font-size: 0.72rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+    .stat-value { font-size: 1.5rem; font-weight: 700; color: #f8fafc; line-height: 1; }
+    .stat-sub { font-size: 0.72rem; color: #64748b; margin-top: 6px; }
+
+    .charts-grid { padding: 0 32px 20px; display: flex; flex-direction: column; gap: 16px; }
+    .chart-card {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 20px 24px;
+      border: 1px solid #334155;
+    }
+    .chart-title { font-size: 0.82rem; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; }
+    .chart-title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .granularity-btns { display: flex; gap: 4px; }
+    .gran-btn { background: #0f172a; border: 1px solid #334155; color: #64748b; padding: 4px 12px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; }
+    .gran-btn:hover { border-color: #6366f1; color: #a5b4fc; }
+    .gran-btn.active { background: #6366f1; border-color: #6366f1; color: #fff; }
+    .chart-container { position: relative; height: 280px; }
+    .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+    .table-section { padding: 0 32px 40px; }
+    .table-card {
+      background: #1e293b;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      overflow: hidden;
+    }
+    .table-header-bar {
+      padding: 14px 20px;
+      border-bottom: 1px solid #334155;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .table-count { font-weight: 400; color: #64748b; }
+    .table-scroll { overflow-x: auto; max-height: 400px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    thead { position: sticky; top: 0; z-index: 1; }
+    th {
+      background: #0f172a;
+      padding: 10px 16px;
+      text-align: left;
+      color: #64748b;
+      font-weight: 500;
+      text-transform: uppercase;
+      font-size: 0.7rem;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+    th.num { text-align: right; }
+    td { padding: 9px 16px; border-top: 1px solid #1a2744; color: #cbd5e1; white-space: nowrap; }
+    td.num { text-align: right; }
+    tr:hover td { background: #162032; }
+    .green { color: #34d399; font-weight: 600; }
+    .purple { color: #a78bfa; font-weight: 600; }
+    .amber { color: #fbbf24; font-weight: 600; }
+
+    .spinner {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 200px;
+      color: #64748b;
+      font-size: 0.9rem;
+      gap: 10px;
+    }
+    .dot-pulse { width: 8px; height: 8px; border-radius: 50%; background: #6366f1; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+    @media (max-width: 768px) {
+      header { padding: 16px; }
+      .filters { padding: 12px 16px; gap: 12px; }
+      .stats { padding: 16px; gap: 12px; }
+      .charts-grid { padding: 0 16px 16px; }
+      .charts-row { grid-template-columns: 1fr; }
+      .table-section { padding: 0 16px 32px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Revenue Dashboard</h1>
+  <span class="last-updated" id="lastUpdated">Loading data...</span>
+</header>
+
+<div class="filters">
+  <div class="filter-group">
+    <label>From</label>
+    <input type="date" id="dateFrom">
+  </div>
+  <div class="filter-group">
+    <label>To</label>
+    <input type="date" id="dateTo">
+  </div>
+  <div class="filter-group">
+    <label>App</label>
+    <select id="appFilter"><option value="">All Apps</option></select>
+  </div>
+  <div class="filter-group">
+    <label>Country</label>
+    <select id="countryFilter"><option value="">All Countries</option></select>
+  </div>
+  <button class="btn-reset" onclick="resetFilters()">Reset Filters</button>
+</div>
+
+<div class="stats">
+  <div class="stat-card">
+    <div class="stat-label">Total Revenue</div>
+    <div class="stat-value" id="statTotal">—</div>
+    <div class="stat-sub">Subscriptions + Ads</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Subscription Revenue</div>
+    <div class="stat-value" id="statRevcat">—</div>
+    <div class="stat-sub">RevenueCat</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Ad Revenue</div>
+    <div class="stat-value" id="statAdmob">—</div>
+    <div class="stat-sub">AdMob</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Top App</div>
+    <div class="stat-value" id="statTopApp" style="font-size:1rem;margin-top:2px">—</div>
+    <div class="stat-sub" id="statTopAppRev">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Top Country</div>
+    <div class="stat-value" id="statTopCountry" style="font-size:1rem;margin-top:2px">—</div>
+    <div class="stat-sub" id="statTopCountryRev">—</div>
+  </div>
+</div>
+
+<div class="charts-grid">
+  <div class="chart-card">
+    <div class="chart-title-row">
+      <span class="chart-title">Revenue Trend</span>
+      <div class="granularity-btns">
+        <button class="gran-btn active" data-gran="daily">Daily</button>
+        <button class="gran-btn" data-gran="weekly">Weekly</button>
+        <button class="gran-btn" data-gran="monthly">Monthly</button>
+      </div>
+    </div>
+    <div class="chart-container"><canvas id="dailyChart"></canvas></div>
+  </div>
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-title">Revenue by App</div>
+      <div class="chart-container"><canvas id="appChart"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Revenue by Country (Top 10)</div>
+      <div class="chart-container"><canvas id="countryChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="table-section">
+  <div class="table-card">
+    <div class="table-header-bar">
+      <span>Breakdown: Date × App × Country</span>
+      <span class="table-count" id="tableCount"></span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>App</th>
+            <th>Country</th>
+            <th class="num">Subscription Rev</th>
+            <th class="num">Ad Revenue</th>
+            <th class="num">Total Revenue</th>
+            <th class="num">Impressions</th>
+            <th class="num">eCPM</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody">
+          <tr><td colspan="8"><div class="spinner"><div class="dot-pulse"></div> Fetching data from Google Sheets...</div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const CSV_REVCAT = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTSO90AoH9Bn8tOlCRpwgcWWgDmKlrYQgFB1BzvdA2rBtYVxPKc91X-5YdkogvzrozRPY6qyHL0StXq/pub?gid=707502591&single=true&output=csv';
+  const CSV_ADMOB  = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTSO90AoH9Bn8tOlCRpwgcWWgDmKlrYQgFB1BzvdA2rBtYVxPKc91X-5YdkogvzrozRPY6qyHL0StXq/pub?gid=815132518&single=true&output=csv';
+
+  let allRows = [];
+  const charts = {};
+  let granularity = 'daily';
+
+  function fetchCSV(url) {
+    return new Promise((resolve, reject) => {
+      Papa.parse(url, {
+        download: true,
+        header: true,
+        skipEmptyLines: true,
+        complete: r => resolve(r.data),
+        error: e => reject(e)
+      });
+    });
+  }
+
+  function normalizeDate(d) {
+    if (!d) return '';
+    const s = String(d).trim();
+    const p = new Date(s);
+    return isNaN(p) ? s : p.toISOString().split('T')[0];
+  }
+
+  function fmt(n) {
+    const v = Number(n) || 0;
+    if (v >= 1000) return '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return '$' + v.toFixed(2);
+  }
+
+  // Map mismatched app names to a single canonical name
+  const APP_NAME_MAP = {
+    'CAT': 'Testhub'
+  };
+
+  function normalizeAppName(name) {
+    return APP_NAME_MAP[name] || name;
+  }
+
+  function combine(rcData, amData) {
+    const map = {};
+
+    rcData.forEach(r => {
+      const date = normalizeDate(r.date);
+      const appName = normalizeAppName(r.app_name);
+      const key = `${date}||${appName}||${r.country}`;
+      if (!map[key]) map[key] = { date, app_id: r.app_id, app_name: appName, country: r.country, revcat: 0, admob: 0, impressions: 0, ecpm: 0 };
+      map[key].revcat += parseFloat(r.revenuecat_subscription_revenue) || 0;
+    });
+
+    amData.forEach(r => {
+      const date = normalizeDate(r.date);
+      const appName = normalizeAppName(r.app_name);
+      const key = `${date}||${appName}||${r.country}`;
+      if (!map[key]) map[key] = { date, app_id: r.app_id, app_name: appName, country: r.country, revcat: 0, admob: 0, impressions: 0, ecpm: 0 };
+      map[key].admob += parseFloat(r.admob_earnings) || 0;
+      map[key].impressions += parseFloat(r.admob_impressions) || 0;
+      if (parseFloat(r.admob_ecpm)) map[key].ecpm = parseFloat(r.admob_ecpm);
+    });
+
+    return Object.values(map).sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  function getFilters() {
+    return {
+      from: document.getElementById('dateFrom').value,
+      to: document.getElementById('dateTo').value,
+      app: document.getElementById('appFilter').value,
+      country: document.getElementById('countryFilter').value
+    };
+  }
+
+  function applyFilters(rows) {
+    const f = getFilters();
+    return rows.filter(r => {
+      if (f.from && r.date < f.from) return false;
+      if (f.to && r.date > f.to) return false;
+      if (f.app && r.app_name !== f.app) return false;
+      if (f.country && r.country !== f.country) return false;
+      return true;
+    });
+  }
+
+  function populateDropdowns(rows) {
+    const apps = [...new Set(rows.map(r => r.app_name).filter(Boolean))].sort();
+    const countries = [...new Set(rows.map(r => r.country).filter(Boolean))].sort();
+    const f = getFilters();
+
+    document.getElementById('appFilter').innerHTML =
+      '<option value="">All Apps</option>' +
+      apps.map(a => `<option value="${a}" ${a === f.app ? 'selected' : ''}>${a}</option>`).join('');
+
+    document.getElementById('countryFilter').innerHTML =
+      '<option value="">All Countries</option>' +
+      countries.map(c => `<option value="${c}" ${c === f.country ? 'selected' : ''}>${c}</option>`).join('');
+  }
+
+  function updateStats(rows) {
+    const totalRevcat = rows.reduce((s, r) => s + r.revcat, 0);
+    const totalAdmob  = rows.reduce((s, r) => s + r.admob, 0);
+    document.getElementById('statTotal').textContent  = fmt(totalRevcat + totalAdmob);
+    document.getElementById('statRevcat').textContent = fmt(totalRevcat);
+    document.getElementById('statAdmob').textContent  = fmt(totalAdmob);
+
+    const byApp = {};
+    rows.forEach(r => { byApp[r.app_name] = (byApp[r.app_name] || 0) + r.revcat + r.admob; });
+    const topApp = Object.entries(byApp).sort((a, b) => b[1] - a[1])[0];
+    if (topApp) {
+      document.getElementById('statTopApp').textContent    = topApp[0];
+      document.getElementById('statTopAppRev').textContent = fmt(topApp[1]);
+    }
+
+    const byCountry = {};
+    rows.forEach(r => { byCountry[r.country] = (byCountry[r.country] || 0) + r.revcat + r.admob; });
+    const topCountry = Object.entries(byCountry).sort((a, b) => b[1] - a[1])[0];
+    if (topCountry) {
+      document.getElementById('statTopCountry').textContent    = topCountry[0];
+      document.getElementById('statTopCountryRev').textContent = fmt(topCountry[1]);
+    }
+  }
+
+  function mkChart(id, config) {
+    if (charts[id]) charts[id].destroy();
+    charts[id] = new Chart(document.getElementById(id), config);
+  }
+
+  const chartDefaults = {
+    plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } },
+    xGrid: { color: '#334155' },
+    yGrid: { color: '#334155' },
+    xTick: { color: '#64748b', font: { size: 10 } },
+    yTick: { color: '#64748b', font: { size: 10 } }
+  };
+
+  function getPeriodKey(dateStr, gran) {
+    const d = new Date(dateStr + 'T00:00:00');
+    if (gran === 'monthly') return dateStr.slice(0, 7); // YYYY-MM
+    if (gran === 'weekly') {
+      const day = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      const thu = new Date(day); thu.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
+      const year = thu.getUTCFullYear();
+      const week = Math.ceil(((thu - new Date(Date.UTC(year, 0, 1))) / 86400000 + 1) / 7);
+      return `${year}-W${String(week).padStart(2, '0')}`;
+    }
+    return dateStr; // daily
+  }
+
+  function updateDailyChart(rows) {
+    const byPeriod = {};
+    rows.forEach(r => {
+      const key = getPeriodKey(r.date, granularity);
+      if (!byPeriod[key]) byPeriod[key] = { revcat: 0, admob: 0 };
+      byPeriod[key].revcat += r.revcat;
+      byPeriod[key].admob  += r.admob;
+    });
+    const periods = Object.keys(byPeriod).sort();
+
+    mkChart('dailyChart', {
+      type: 'bar',
+      data: {
+        labels: periods,
+        datasets: [
+          { label: 'Subscriptions', data: periods.map(d => byPeriod[d].revcat), backgroundColor: '#6366f1', stack: 'r' },
+          { label: 'Ads',           data: periods.map(d => byPeriod[d].admob),  backgroundColor: '#34d399', stack: 'r' }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: chartDefaults.plugins,
+        scales: {
+          x: { stacked: true, ticks: { ...chartDefaults.xTick, maxTicksLimit: 18 }, grid: { color: chartDefaults.xGrid.color } },
+          y: { stacked: true, ticks: { ...chartDefaults.yTick, callback: v => '$' + v.toFixed(0) }, grid: { color: chartDefaults.yGrid.color } }
+        }
+      }
+    });
+  }
+
+  function updateAppChart(rows) {
+    const byApp = {};
+    rows.forEach(r => {
+      if (!byApp[r.app_name]) byApp[r.app_name] = { revcat: 0, admob: 0 };
+      byApp[r.app_name].revcat += r.revcat;
+      byApp[r.app_name].admob  += r.admob;
+    });
+    const sorted = Object.entries(byApp).sort((a, b) => (b[1].revcat + b[1].admob) - (a[1].revcat + a[1].admob));
+
+    mkChart('appChart', {
+      type: 'bar',
+      data: {
+        labels: sorted.map(e => e[0]),
+        datasets: [
+          { label: 'Subscriptions', data: sorted.map(e => e[1].revcat), backgroundColor: '#6366f1', stack: 'r' },
+          { label: 'Ads',           data: sorted.map(e => e[1].admob),  backgroundColor: '#34d399', stack: 'r' }
+        ]
+      },
+      options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: chartDefaults.plugins,
+        scales: {
+          x: { stacked: true, ticks: { ...chartDefaults.xTick, callback: v => '$' + v.toFixed(0) }, grid: { color: chartDefaults.xGrid.color } },
+          y: { stacked: true, ticks: chartDefaults.yTick, grid: { color: chartDefaults.yGrid.color } }
+        }
+      }
+    });
+  }
+
+  function updateCountryChart(rows) {
+    const byCountry = {};
+    rows.forEach(r => { byCountry[r.country] = (byCountry[r.country] || 0) + r.revcat + r.admob; });
+    const sorted = Object.entries(byCountry).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+    mkChart('countryChart', {
+      type: 'bar',
+      data: {
+        labels: sorted.map(e => e[0]),
+        datasets: [{ label: 'Revenue', data: sorted.map(e => e[1]), backgroundColor: '#f59e0b' }]
+      },
+      options: {
+        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { ...chartDefaults.xTick, callback: v => '$' + v.toFixed(0) }, grid: { color: chartDefaults.xGrid.color } },
+          y: { ticks: chartDefaults.yTick, grid: { color: chartDefaults.yGrid.color } }
+        }
+      }
+    });
+  }
+
+  function updateTable(rows) {
+    const tbody = document.getElementById('tableBody');
+    document.getElementById('tableCount').textContent = `${rows.length.toLocaleString()} rows`;
+
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#64748b;padding:32px">No data matches the selected filters</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = rows.slice(0, 1000).map(r => {
+      const total = r.revcat + r.admob;
+      return `<tr>
+        <td>${r.date}</td>
+        <td>${r.app_name || '—'}</td>
+        <td>${r.country || '—'}</td>
+        <td class="num purple">${fmt(r.revcat)}</td>
+        <td class="num green">${fmt(r.admob)}</td>
+        <td class="num amber">${fmt(total)}</td>
+        <td class="num">${r.impressions ? Number(r.impressions).toLocaleString() : '—'}</td>
+        <td class="num">${r.ecpm ? fmt(r.ecpm) : '—'}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function render() {
+    const filtered = applyFilters(allRows);
+    updateStats(filtered);
+    updateDailyChart(filtered);
+    updateAppChart(filtered);
+    updateCountryChart(filtered);
+    updateTable(filtered);
+  }
+
+  function resetFilters() {
+    document.getElementById('dateFrom').value = '2025-01-01';
+    document.getElementById('dateTo').value = '';
+    document.getElementById('appFilter').value = '';
+    document.getElementById('countryFilter').value = '';
+    render();
+  }
+
+  async function init() {
+    document.getElementById('dateFrom').value = '2025-01-01';
+
+    document.querySelectorAll('.gran-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        granularity = btn.dataset.gran;
+        document.querySelectorAll('.gran-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        updateDailyChart(applyFilters(allRows));
+      });
+    });
+
+    try {
+      const [rcData, amData] = await Promise.all([fetchCSV(CSV_REVCAT), fetchCSV(CSV_ADMOB)]);
+      allRows = combine(rcData, amData);
+      populateDropdowns(allRows);
+      render();
+      document.getElementById('lastUpdated').textContent = 'Last fetched: ' + new Date().toLocaleString();
+    } catch (err) {
+      console.error(err);
+      document.getElementById('lastUpdated').textContent = 'Error loading data — check console';
+      document.getElementById('tableBody').innerHTML = '<tr><td colspan="8" style="text-align:center;color:#f87171;padding:32px">Failed to load data. Make sure your Google Sheet tabs are published to the web.</td></tr>';
+    }
+  }
+
+  ['dateFrom', 'dateTo', 'appFilter', 'countryFilter'].forEach(id => {
+    document.getElementById(id).addEventListener('change', render);
+  });
+
+  init();
+</script>
+</body>
+</html>
